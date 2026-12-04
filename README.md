@@ -1,82 +1,138 @@
-# ROS 2 ForzaETH Race Stack at Center for Project Based Learning
+# State Estimation (AutoDRIVE IROS 2026)
 
-<a href="https://arxiv.org/abs/2403.11784">
-    <img src="https://img.shields.io/badge/arXiv.org-2403.11784-b31b1b" alt="arXiv e-print Badge">
-</a>
+> **Branch `state-estimation/synpf-autodrive-localization`:** this README covers the state estimation work for
+> the AutoDRIVE IROS 2026 simulator. It is the same document as [`state_estimation/README.md`](state_estimation/README.md).
+> The original ForzaETH race stack README (installation, getting started, citing) is in
+> [`README_RACE_STACK.md`](README_RACE_STACK.md).
 
-ForzaETH Race Stack by the [D-ITET Center for Project Based Learning (PBL)](https://pbl.ee.ethz.ch/) at ETH Zurich. 
 
-Accompanying this repository, a paper titled *ForzaETH Race Stack - Scaled Autonomous Head-to-Head Racing on Fully Commercial off-the-Shelf Hardware* is available on [Journal of Field Robotics](https://onlinelibrary.wiley.com/doi/pdf/10.1002/rob.22429), detailing the system's architecture, algorithms, and performance benchmarks.
+Everything that tells the car where it is: wheel odometry fusion, localization against a prebuilt map, and
+the `car_state` aggregator that the planners and controllers read.
 
-**Note:** The results in the paper have been evaluated in the ROS1 version of the stack. As this is the ROS 2 version of the ForzaETH Race Stack, results may differ, as well as certain functionalities might be **missing** such as (might be added in the future):
-- Baysian Optimization
-- CPU Usage Measurements
-- Car2Car Syncing
-- SynPF integration
-- Scan Alignment
-- System Identification
+On the AutoDRIVE simulator (IROS 2026) the recommended setup is **SynPF on the `_gt` maps**. With it the car
+races both IROS tracks with no collisions and about 4 cm median localization error. Cartographer is still
+available and is the default for the real car.
 
-**Note:** In general the ROS 2 stack is significantly less tested and explored than the ROS 1 version!
+![State Estimation Architecture](./state_estimation/misc/state_estimation_arch.png)
+*(The diagram above shows the original Cartographer pipeline. The current AutoDRIVE pipeline is drawn below.)*
 
-## Installation
+## Folder layout
 
-We provide an installation guide [here](./.docker_utils/README.md). 
+| Path | What |
+|---|---|
+| `state_estimation/state_estimation/` | ROS 2 package `state_estimation`: main launch file, EKF config, `carstate_node`, the Cartographer initial-pose bridge, and the ground-truth seeder (debug only). Original documentation of the EKF and Cartographer parameters: [`state_estimation/README.md`](state_estimation/state_estimation/README.md). |
+| `state_estimation/synpf/` | ROS 2 package `synpf`: particle-filter localization (port of ForzaETH's SynPF plus relocalization). See [`synpf/README.md`](state_estimation/synpf/README.md). |
+| `state_estimation/tools/` | Diagnostics and offline map tools (not built: `COLCON_IGNORE`). See [`tools/README.md`](state_estimation/tools/README.md). |
+| `state_estimation/docs/` | [`WORK_SUMMARY.md`](state_estimation/docs/WORK_SUMMARY.md): the problems found, how they were fixed and what each fix gained. |
+| `state_estimation/misc/` | Architecture image. |
 
-Or check out our [video playlist on Youtube](https://www.youtube.com/playlist?list=PLMzSGo5LtaW9cgdwHB_FnX3qlAYx7P6JI):  
-<a href="https://www.youtube.com/watch?v=A9Clg1n6rII">
-  <img src="./base_system/misc/install_thumbnail.png" alt="Install" style="width: 33%;"/>
-</a>
-<a href="https://www.youtube.com/watch?v=6PtFzrRz1GU">
-  <img src="./base_system/misc/simulator_thumbnail.png" alt="Simulation" style="width: 33%;"/>
-</a>
-<a href="https://www.youtube.com/watch?v=ACQdLD27v-k">
-  <img src="./base_system/misc/hardware_thumbnail.png" alt="Car" style="width: 33%;"/>
-</a>
+Related files outside `state_estimation/` (they are state-estimation inputs or configs, kept where the repo expects them):
 
-**Note:** Click on the thumbnails to watch the videos.
+| Path | Role |
+|---|---|
+| `base_system/simulators/autodrive/f110_autodrive/` | AutoDRIVE adapter: publishes `/scan`, wheel odometry `/odom` and `odom→base_link` from encoders and steering. Wheelbase, wheel radius and steering scale are set in `launch/autodrive_launch.xml`. |
+| `supervisor/stack_master/maps/iros_2026_gt`, `iros_2026_compete_gt` | Accurate maps for SynPF (2–3 cm wall error), with racelines regenerated on them. |
+| `supervisor/stack_master/config/NUC2/slam/f110_2d_loc.lua` | Cartographer localization config (shared with the real car). |
+| `supervisor/stack_master/config/mux.yaml` | `safety_stop` mux input (priority 200), used by the localization watchdog and by SynPF while it relocalizes. |
 
-## Getting started
+## Current stack (AutoDRIVE, `loc_algorithm:=synpf`)
 
-After installation, the car (or the simulation environment) is ready to be tested. For examples on how to run the different modules on the car, refer to the [`stack_master` README](./supervisor/stack_master/README.md).
+```
+AutoDRIVE simulator ──Socket.IO──► autodrive_bridge ──► f110_autodrive adapter
+                                                         ├─ /scan (laser frame)
+                                                         ├─ /odom  + TF odom→base_link   (kinematic odometry
+                                                         │                               from encoders + steering)
+                                                         ▼
+                        EKF (robot_localization, 50 Hz: vx + yaw rate from /odom; IMU off)
+                                                         │
+          map_server (_gt map) ──► SynPF ──► TF map→odom, /localization/health, /localization/status,
+                                     │        /safety_stop while relocalizing
+                                     ▼
+                        carstate_node ──► /car_state/odom, /car_state/pose, frenet state
+                                     │        + watchdog: zero speed on /safety_stop if map→base_link
+                                     │          is missing or older than 0.5 s
+                                     ▼
+                        planner / controller (Pure Pursuit) ──► ackermann_mux ──► bridge
+```
 
-## Contributing
+- **Wheel odometry** (`autodrive_adapter.py`) integrates the raw cumulative encoder travel (radius 0.0588 m)
+  with a kinematic bicycle model (wheelbase 0.339 m, midpoint heading). It reads within 0.2–0.6% of the true
+  distance.
+- **SynPF** (2000 particles, 21 boxed beams, range_libc lookup table, TUM motion model):
+  - publishes `map→odom`, so the adapter alone owns `odom→base_link`;
+  - relocalizes over the whole track (about 97k candidate poses in about 60 ms), with priors: a window along
+    the raceline (8 m behind the last pose after a reset, ±6 m around the start at startup) and headings along
+    the race direction;
+  - detects simulator checkpoint resets without ground truth: most beams change at once while odometry is
+    still (skipped when odometry is stale);
+  - learned checkpoints and online odometry-scale learning exist but are **off** (see `synpf_params.yaml` for
+    the reasons).
+- **Maps**: `_gt` maps were built offline from scans paired with simulator ground truth in practice sessions.
+  Nothing reads ground truth at race time. **Check that the IROS rules allow maps made this way**; if not, the
+  same builder can take poses from a slow SynPF run instead.
 
-In case you find our package helpful and want to contribute, please either raise an issue or directly make a pull request. To create pull request please follow the guidelines in [CONTRIBUTING](./CONTRIBUTING.md).
+### Run it
 
-## Acknowledgement
-This project would not be possible without the use of multiple great open-sourced code bases as listed below:
-
-- [f1tenth_system](https://github.com/f1tenth/f1tenth_system)
-- [F1TENTH Racecar Simulator](https://github.com/f1tenth/f1tenth_simulator)
-- [Veddar VESC Interface](https://github.com/f1tenth/vesc)
-- [Cartographer](https://github.com/cartographer-project/cartographer)
-- [Cartographer ROS Integration](https://github.com/cartographer-project/cartographer_ros)
-- [global_racetrajectory_optimization](https://github.com/TUMFTM/global_racetrajectory_optimization)
-- [RangeLibc](https://github.com/kctess5/range_libc)
-- [BayesOpt4ROS](https://github.com/IntelligentControlSystems/bayesopt4ros)
-- [cpu_monitor](https://github.com/alspitz/cpu_monitor)
-
-### Problems
-If you are having problem with the SIM (no car/scans showing for example), try the setup once again:
 ```bash
-source ~/ws/src/race_stack/.install_utils/f110_sim_setup.sh
+# base system with SynPF on the accurate compete map
+ros2 launch stack_master base_system_launch.xml sim:=true sim_type:=autodrive racecar_version:=NUC2 \
+    map_name:=iros_2026_compete_gt loc_algorithm:=synpf
+# then time trials as usual
+ros2 launch stack_master time_trials_launch.xml racecar_version:=NUC2 ctrl_algo:=PP
 ```
 
-If your joystick is not working, try the following while the controller is connected:
-```bash
-sudo chmod 666 /dev/input/js0
-sudo chmod 666 /dev/input/event*
-```
+`loc_algorithm` defaults to `slam` (Cartographer). Cartographer needs the original maps (`iros_2026`,
+`iros_2026_compete`), because the `_gt` maps have no `.pbstream`.
 
-## Citing ForzaETH Race Stack
+**One-time setup per machine:** SynPF needs `range_libc`, which isn't packaged. Run
+`state_estimation/synpf/scripts/build_range_libc.sh`. It clones into `~/ws/third_party/range_libc`, patches the
+code for Python 3.12 / ROS 2 and installs into user site-packages.
 
-If you found our race stack helpful in your research, we would appreciate if you cite it as follows:
-```
-@article{baumann2024forzaeth,
-  title={ForzaETH Race Stack—Scaled Autonomous Head-to-Head Racing on Fully Commercial Off-the-Shelf Hardware},
-  author={Baumann, Nicolas and Ghignone, Edoardo and K{\"u}hne, Jonas and Bastuck, Niklas and Becker, Jonathan and Imholz, Nadine and Kr{\"a}nzlin, Tobias and Lim, Tian Yi and L{\"o}tscher, Michael and Schwarzenbach, Luca and others},
-  journal={Journal of Field Robotics},
-  year={2024},
-  publisher={Wiley Online Library}
-}
-```
+**While racing, don't run `ros2` CLI commands** (`topic echo`, `param get`, …). Each new ROS process triggers
+DDS discovery, which can block the bridge's `publish()` for about 330 ms. The bridge runs in lockstep with the
+simulator, so the whole simulation stalls with it. Monitor with one long-lived node instead.
+
+### Performance (AutoDRIVE, team speed limit 20%, error vs simulator ground truth)
+
+| | Start (cloned stack, Cartographer) | Now (SynPF, `_gt` maps) |
+|---|---|---|
+| Practice collisions | ~0.7 per second | **0 in 180 s** |
+| Compete collisions | ~1 per second (localization lost, error 4.2 m mean) | **0 in 300 s** |
+| Error median / p90 / max, compete | – | **4.2 / 9.5 / 40 cm** |
+| Error median / p90, practice | 0.45 m (Cartographer after Phase 1 fixes) | **3.2 / 7.2 cm** |
+| Pose jitter beyond odometry, p99 | 20–23 cm | **3–5 cm** |
+| Checkpoint resets relocalized correctly | rarely | **all** |
+
+The full history is in [`docs/WORK_SUMMARY.md`](state_estimation/docs/WORK_SUMMARY.md).
+
+## What can be improved
+
+Ordered by expected value:
+
+1. **Simulator time.** The bridge stamps every message with wall time, while the simulator runs at a variable
+   real-time factor (0.5–1.0). That is why the IMU is off: integrated gyro heading came out 0.9–1.8× the truth.
+   Publishing sim time (`/clock` plus `use_sim_time`) would let the EKF fuse the IMU again and make all rates
+   consistent.
+2. **Split simulator configs from real-car configs.** `state_estimation/config/ekf.yaml` (IMU off, velocity-only
+   odometry) and `NUC2/slam/f110_2d_loc.lua` were tuned for AutoDRIVE but are shared with the real car. Move the
+   simulator versions to an `AUTODRIVE/` config folder, as was already done for `l1_params.yaml`, and restore
+   the real-car files.
+3. **Along-track observability on long straights.** On the compete bottom straight the 10 m lidar sees mostly
+   parallel walls, and the estimate can sit up to ±0.28 m off along the track (cross-track stays at 2–3 cm).
+   More beams, extra weight on far-wall beams (`lidar_aspect_ratio`), or a health-based speed cap would help.
+4. **Kidnap detector false positives.** `check_teleport` fires now and then without a reset (26–28% of beams
+   changed against a 0.25 threshold). The relocalization lands correctly, but the car stops briefly. Comparing
+   against the scan predicted from odometry, rather than the previous raw scan, would separate turning from
+   teleporting.
+5. **Make the bridge robust.** Publish from a separate thread or queue, so DDS discovery can't block the
+   simulator lockstep.
+6. **Map provenance.** If ground-truth-built maps aren't allowed, rebuild them with poses from a slow SynPF run.
+   The builder (`state_estimation/tools/map_building/build_gt_map.py`) only needs poses paired with scans.
+7. **Online odometry scale.** `odom_scale_online` reads about 1% high (signed travel along the heading over one
+   lap). Fix that bias before relying on it to track a load-dependent wheel radius.
+8. **Packaging.** Add the `range_libc` build to `.install_utils` and the Dockerfiles.
+9. **Tests.** There are no automated tests. The `state_estimation/tools/` scripts give repeatable measurements but need the
+   simulator and ground truth.
+10. **Startup assumption.** The startup search assumes the car is on the start line, which holds in a race.
+    After a mid-track stack restart, the first fix can be wrong until the global comparison or a later reset
+    corrects it.
