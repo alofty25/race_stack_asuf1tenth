@@ -1,0 +1,9 @@
+free_thresh: 0.196
+image: iros_2026_compete_gt.png
+negate: 0
+occupied_thresh: 0.65
+origin:
+- -4.0742634701555085
+- -1.893548573675234
+- 0.0
+resolution: 0.05

@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <launch>
-  <arg name="max_steer_rad" default="0.4189" />
-  <arg name="wheelbase" default="0.324" />
-  <arg name="wheel_radius" default="0.059" />
+  <arg name="max_steer_rad" default="0.5236" description="AutoDRIVE RoboRacer steering limit (rad) that steering_command=1.0 maps to: 0.5236 per the IROS 2026 technical guide, confirmed by measuring /autodrive/roboracer_1/steering. Was 0.4189, which made the sim steer 1.25x the commanded angle." />
+  <arg name="wheelbase" default="0.339" description="Effective wheelbase for kinematic yaw: 0.339 m measured on both IROS 2026 tracks (GT positions + steering feedback, diagnostics/yaw_check.py). Was 0.324 (yaw rate ~5% high)." />
+  <arg name="wheel_radius" default="0.0588" description="Encoder-implied wheel radius: raw encoder distance was 1.028-1.034 x ground truth with 0.0606 on both IROS tracks (Phase 3, diagnostics/odom_profile_an.py, 4 runs), so 0.0606/1.031. Phase 1 had 0.0606 (odom_check.py), the original default was 0.059. SynPF learns the remaining scale online." />
   <arg name="use_kinematic_odom" default="True" />
   <arg name="drive_topic" default="/ackermann_cmd" />
   <arg name="watchdog_timeout" default="0.2" />

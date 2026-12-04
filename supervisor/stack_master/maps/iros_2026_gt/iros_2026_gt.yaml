@@ -1,0 +1,9 @@
+free_thresh: 0.196
+image: iros_2026_gt.png
+negate: 0
+occupied_thresh: 0.65
+origin:
+- -4.97892335069207
+- -5.525143933851668
+- 0.0
+resolution: 0.05

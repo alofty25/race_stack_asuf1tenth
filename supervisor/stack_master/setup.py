@@ -28,6 +28,7 @@ setup(
         (os.path.join('share', package_name, 'config', 'NUC6'), glob(os.path.join('config', 'NUC6', '*/*'), recursive=True)),
         (os.path.join('share', package_name, 'config', 'NUC6'), glob(os.path.join('config', 'NUC6', '*.yaml'))),
         (os.path.join('share', package_name, 'config', 'SIM'), glob(os.path.join('config', 'SIM', '*.*'))),
+        (os.path.join('share', package_name, 'config', 'AUTODRIVE'), glob(os.path.join('config', 'AUTODRIVE', '*.*'))),
         (os.path.join('share', package_name, 'config', 'global_planner'), glob(os.path.join('config', 'global_planner', '*.*'))),
         (os.path.join('share', package_name, 'config', 'global_planner', 'veh_dyn_info'), glob(os.path.join('config', 'global_planner', 'veh_dyn_info', '*.csv'))),
         *map_subfolders,

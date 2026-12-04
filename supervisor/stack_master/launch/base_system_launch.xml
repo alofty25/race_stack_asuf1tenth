@@ -54,6 +54,7 @@
       <arg name="mapping_bool" value="False" />
       <arg name="map_name" value="$(var map_name)" />
       <arg name="frenet_bool" value="True" />
+      <arg name="loc_algorithm" value="$(var loc_algorithm)" />
     </include>
   </group>
 

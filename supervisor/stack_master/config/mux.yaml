@@ -9,3 +9,7 @@ ackermann_mux:
         topic   : teleop
         timeout : 0.2
         priority: 100
+      localization_watchdog:   # carstate_node publishes zero speed here while the pose is stale/missing
+        topic   : safety_stop
+        timeout : 0.2
+        priority: 200

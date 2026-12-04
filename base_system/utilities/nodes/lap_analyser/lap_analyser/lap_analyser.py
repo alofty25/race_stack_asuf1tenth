@@ -67,6 +67,14 @@ class LapAnalyser(Node):
         self.n_datapoints = 0
         self.lap_count = -1
 
+        self.MIN_LAP_TIME_S = 5.0
+        '''Guard against spurious lap completions: a discrete localization
+        jump (e.g. Cartographer pose-graph correction) in /car_state/frenet/odom
+        can move current_s backward by >1m without a real lap having happened,
+        firing check_for_finish_line_pass falsely. No real lap on this track
+        can complete in under this many seconds, so anything faster is rejected
+        as noise rather than logged as a lap.'''
+
         self.NUM_LAPS_ANALYSED = 10
         '''The number of laps to analyse and compute statistics for'''
         self.lap_time_acc = deque(maxlen=self.NUM_LAPS_ANALYSED)
@@ -189,10 +197,19 @@ class LapAnalyser(Node):
 
     def check_for_finish_line_pass(self, current_s):
         # detect wrapping of the track, should happen exactly once per round
-        if (self.last_s - current_s) > 1.0:
-            return True
-        else:
+        if (self.last_s - current_s) <= 1.0:
             return False
+
+        elapsed_s = (self.get_clock().now() - self.lap_start_time).nanoseconds / 1e9
+        if elapsed_s < self.MIN_LAP_TIME_S:
+            self.get_logger().warn(
+                f"LapAnalyser: ignoring implausible lap completion after only "
+                f"{elapsed_s:.2f}s (< {self.MIN_LAP_TIME_S}s min) -- likely a "
+                f"localization jump in /car_state/frenet/odom, not a real lap",
+                throttle_duration_sec=0.5)
+            return False
+
+        return True
 
         # ? Future extension: would be cool to check for sector times...
 

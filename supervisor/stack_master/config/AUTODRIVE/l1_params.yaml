@@ -1,0 +1,43 @@
+# AutoDRIVE simulator only (picked over NUC2/ by controller_manager when sim:=true, sim_type:=autodrive).
+# Same as NUC2/l1_params.yaml except t_clip_min. At the sim's ~1 m/s, q_l1 + m_l1*v is ~0.1 m, so the
+# lookahead always sat at t_clip_min; 1.5 m is longer than the compete left hairpin's ~1.1 m radius,
+# so Pure Pursuit cut inside by 0.3 m and swung into the wall on the exit, once per lap.
+# 0.8 m: lateral error to the raceline 2.6 cm median / 8 cm max, no collisions (Phase 3 test).
+controller:
+  ros__parameters:
+    t_clip_min: 0.8
+    t_clip_max: 3.0
+    m_l1: 0.1
+    q_l1: 0.0
+    speed_lookahead: 0.0
+    lat_err_coeff: 1.0
+    # acc_scaler_for_steer_safe: 1.0
+    # dec_scaler_for_steer_safe: 1.0
+    # acc_scaler_for_steer_aggressive: 1.1
+    acc_scaler_for_steer: 1.0
+    dec_scaler_for_steer: 1.0
+
+    start_scale_speed: 7.0
+    end_scale_speed: 8.0
+    downscale_factor: 0.0
+    # increasing this to 0.20 AT MOST can make the car faster on the laptime but cut more corners
+
+    speed_lookahead_for_steer: 0.0 # safe/agg 0.0/0.175
+
+    ## Acceleration Based Velocity Controller Parameters
+    vel_accel_mode: False
+    vel_ctr_p_gain: 8.0
+    vel_ctr_i_gain: 0.0
+    vel_ctr_d_gain: 0.5
+
+    ## Trailing Controller Parameters
+    allow_accel_trailing: False
+    trailing_mode: True #True = Distance, False = Time
+    prioritize_dyn: True
+    trailing_gap: 2.0 # Distance in meters or gap in seconds, depending on mode
+    trailing_p_gain: 1.0
+    trailing_i_gain: 0.0
+    trailing_d_gain: 0.2
+    blind_trailing_speed: 1.5
+
+

@@ -115,6 +115,11 @@ class F110AutoDriveAdapter(Node):
         self.last_right_stamp = None
         self.left_wheel_speed = 0.0
         self.right_wheel_speed = 0.0
+        # wheel travel since the last odometry step (m). Integrating encoder *distances* instead of
+        # (latest speed) x dt: the right wheel's speed came from the previous message pair while dt came
+        # from the current left pair, and with jittery bridge stamps (10-55 ms) that overcounted ~3.8 %.
+        self.left_ds = 0.0
+        self.right_ds = 0.0
 
         # Kinematic odometry state variables
         self.odom_x = 0.0
@@ -222,14 +227,25 @@ class F110AutoDriveAdapter(Node):
         dt = (Time.from_msg(stamp) - Time.from_msg(last_stamp)).nanoseconds / 1e9
         if dt <= 0.0 or dt > 0.5:
             return None
-        d_theta = unwrap_delta(current_angle - last_angle)
+        d_theta = current_angle - last_angle     # AutoDRIVE encoder angles are cumulative (not wrapped)
         return (d_theta / dt) * self.wheel_radius
+
+    def _encoder_distance(self, angle, last_angle):
+        """Wheel travel since the previous encoder message. The angles are cumulative, so the raw difference is
+        used: wrapping it to +-pi (0.18 m of travel) lost up to ~1 m whenever the ROS side stalled for 0.3-0.7 s
+        and messages were dropped (seen every 20-40 s on the compete track). A jump of more than 3 m is taken
+        as an encoder reset and ignored."""
+        if last_angle is None:
+            return 0.0
+        d = (angle - last_angle) * self.wheel_radius
+        return d if abs(d) < 3.0 else 0.0
 
     def left_encoder_callback(self, msg: JointState):
         if not msg.position:
             return
         angle = msg.position[0]
         speed = self._compute_wheel_speed(angle, msg.header.stamp, self.last_left_angle, self.last_left_stamp)
+        self.left_ds += self._encoder_distance(angle, self.last_left_angle)
         self.last_left_angle = angle
         self.last_left_stamp = msg.header.stamp
 
@@ -242,6 +258,7 @@ class F110AutoDriveAdapter(Node):
             return
         angle = msg.position[0]
         speed = self._compute_wheel_speed(angle, msg.header.stamp, self.last_right_angle, self.last_right_stamp)
+        self.right_ds += self._encoder_distance(angle, self.last_right_angle)
         self.last_right_angle = angle
         self.last_right_stamp = msg.header.stamp
 
@@ -262,20 +279,23 @@ class F110AutoDriveAdapter(Node):
                 dt = 0.0
         self.last_kinematic_time = time_now
 
-        # Average rear wheel speed
-        v = 0.5 * (self.left_wheel_speed + self.right_wheel_speed)
+        # Travel of the rear axle centre since the last step: mean of both wheels' encoder distances
+        ds = 0.5 * (self.left_ds + self.right_ds)
+        self.left_ds = self.right_ds = 0.0
+        v = ds / dt if dt > 0.0 else 0.5 * (self.left_wheel_speed + self.right_wheel_speed)
         self.current_speed = v
 
-        # Angular velocity from Ackermann kinematics: omega_z = (v / L) * tan(steering_angle)
+        # Ackermann kinematics: d_yaw = ds / L * tan(steering_angle)
         omega_z = (v / self.wheelbase) * math.tan(self.current_steering_angle)
+        d_yaw = ds / self.wheelbase * math.tan(self.current_steering_angle)
 
         if dt > 0.0:
-            self.odom_yaw += omega_z * dt
+            # midpoint heading for the translation
+            self.odom_x += ds * math.cos(self.odom_yaw + 0.5 * d_yaw)
+            self.odom_y += ds * math.sin(self.odom_yaw + 0.5 * d_yaw)
+            self.odom_yaw += d_yaw
             # Normalize yaw to [-pi, pi]
             self.odom_yaw = math.atan2(math.sin(self.odom_yaw), math.cos(self.odom_yaw))
-
-            self.odom_x += v * math.cos(self.odom_yaw) * dt
-            self.odom_y += v * math.sin(self.odom_yaw) * dt
 
         # Construct kinematic odometry message
         odom_msg = Odometry()

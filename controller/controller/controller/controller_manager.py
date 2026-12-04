@@ -267,6 +267,11 @@ class Controller(Node):
         else:
             target_subfolder = self.racecar_version
 
+        # AutoDRIVE simulator: an AUTODRIVE/ file, if present, overrides the car's file, so sim-only tuning
+        # (e.g. a shorter Pure Pursuit lookahead for the low sim speeds) leaves the real car's config alone
+        if self.sim and sim_type_str != 'gym' and (config_base / 'AUTODRIVE' / filename).exists():
+            return str(config_base / 'AUTODRIVE' / filename)
+
         candidate = config_base / target_subfolder / filename
         if candidate.exists():
             return str(candidate)

@@ -11,6 +11,8 @@ from nav_msgs.msg import Odometry
 from geometry_msgs.msg import PoseStamped, TransformStamped
 from frenet_conversion.frenet_converter import FrenetConverter
 from tf_transformations import euler_from_quaternion
+from ackermann_msgs.msg import AckermannDriveStamped
+from rclpy.time import Time
 
 # Carstate node is relevant for SE1 only (basic state estimaiton pipeline).
 # The carstate node publishes the "final" state estimation of the car, in this case the velocities from the (early fusion) EKF and the pose from localization (by default cartographer SLAM).
@@ -51,6 +53,13 @@ class Carstate(Node):
         self.state_pose_pub = self.create_publisher(PoseStamped, self.pose_out_topic, 10)
         self.frenet_state_odom_pub = self.create_publisher(Odometry, "/car_state/frenet/odom", 10)
         self.frenet_state_pose_pub = self.create_publisher(PoseStamped, "/car_state/frenet/pose", 10)
+
+        # Localization watchdog: while map->base_link is missing or older than max_pose_age, publish
+        # zero speed on /safety_stop (highest-priority ackermann_mux input). Stops the car driving
+        # blind if localization crashes or stalls, instead of collecting collisions.
+        self.max_pose_age = float(self.get_parameter_or('max_pose_age', rclpy.Parameter('max_pose_age', value=0.5)).value)
+        self.safety_pub = self.create_publisher(AckermannDriveStamped, "/safety_stop", 10)
+        self.loc_fault = False
 
         # Block until relevant data is here
         self.wait_for_messages(frenet_bool=self.frenet_bool)
@@ -112,7 +121,11 @@ class Carstate(Node):
             trans = self.tf_buffer.lookup_transform("map", "base_link", rclpy.time.Time(), rclpy.duration.Duration(seconds=0.01))
         except Exception as e:
             self.get_logger().warn(f"TF transform between 'map' and 'base_link' unavailable: {e}", throttle_duration_sec=2.0)
+            self.set_loc_fault(True, 'map->base_link unavailable')
             return
+
+        age = (self.get_clock().now() - Time.from_msg(trans.header.stamp)).nanoseconds * 1e-9
+        self.set_loc_fault(age > self.max_pose_age, f'map->base_link is {age:.2f} s old')
 
         # build pose message
         carstate_pose_msg.header = trans.header
@@ -133,6 +146,18 @@ class Carstate(Node):
         self.state_odom_pub.publish(carstate_odom_msg)
         self.state_pose_pub.publish(carstate_pose_msg)
 
+
+    def set_loc_fault(self, fault: bool, why: str = ''):
+        if fault:
+            stop = AckermannDriveStamped()
+            stop.header.stamp = self.get_clock().now().to_msg()
+            stop.drive.speed = 0.0
+            self.safety_pub.publish(stop)
+            if not self.loc_fault:
+                self.get_logger().error(f'Localization watchdog: {why} -> stopping the car')
+        elif self.loc_fault:
+            self.get_logger().info('Localization watchdog: pose fresh again -> releasing stop')
+        self.loc_fault = fault
 
     def frenet_state_loop(self):
         if self.car_state_odom is None:
