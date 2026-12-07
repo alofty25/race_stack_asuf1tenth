@@ -11,6 +11,11 @@ Many take the world→map transform of a map as `THETA_DEG TX TY`. For the `_gt`
 - practice `iros_2026_gt`: `90.997 3.107 -0.921`
 - compete `iros_2026_compete_gt`: `90.491 2.643 -0.897`
 
+## race/
+| Script | Use |
+|---|---|
+| `race.sh [--compete] [--rviz] [--no-race] [--loc synpf\|slam] [--sim-dir DIR]` | One-command launcher: base system, Windows simulator, time trials and a live laps/collisions line. Copy it to `~/ws/race.sh`. Setup on a new laptop: [`../docs/SETUP.md`](../docs/SETUP.md). |
+
 ## map_building/ (offline, practice sessions)
 | Script | Use |
 |---|---|

@@ -84,6 +84,10 @@ ros2 launch stack_master time_trials_launch.xml racecar_version:=NUC2 ctrl_algo:
 `loc_algorithm` defaults to `slam` (Cartographer). Cartographer needs the original maps (`iros_2026`,
 `iros_2026_compete`), because the `_gt` maps have no `.pbstream`.
 
+**Launcher and new machines:** [`state_estimation/tools/race/race.sh`](state_estimation/tools/race/race.sh) starts the base
+system, the Windows simulator and time trials in one go (`~/ws/race.sh --compete`). Setting the stack up
+on another laptop: [`state_estimation/docs/SETUP.md`](state_estimation/docs/SETUP.md).
+
 **One-time setup per machine:** SynPF needs `range_libc`, which isn't packaged. Run
 `state_estimation/synpf/scripts/build_range_libc.sh`. It clones into `~/ws/third_party/range_libc`, patches the
 code for Python 3.12 / ROS 2 and installs into user site-packages.
@@ -116,7 +120,11 @@ Ordered by expected value:
 2. **Split simulator configs from real-car configs.** `state_estimation/config/ekf.yaml` (IMU off, velocity-only
    odometry) and `NUC2/slam/f110_2d_loc.lua` were tuned for AutoDRIVE but are shared with the real car. Move the
    simulator versions to an `AUTODRIVE/` config folder, as was already done for `l1_params.yaml`, and restore
-   the real-car files.
+   the real-car files. **Also fix TF ownership before driving the real car:** on NUC2 neither the VESC
+   odometry node nor the EKF publishes `odom→base_link` (both `publish_tf: false`), because upstream
+   Cartographer published `map→base_link` directly. This branch's lua and SynPF publish `map→odom`, so
+   set `publish_tf: true` in the EKF (and point SynPF's `odom_topic` at `/early_fusion/odom`) or in the VESC
+   node, otherwise the TF chain breaks and the watchdog keeps the car stopped.
 3. **Along-track observability on long straights.** On the compete bottom straight the 10 m lidar sees mostly
    parallel walls, and the estimate can sit up to ±0.28 m off along the track (cross-track stays at 2–3 cm).
    More beams, extra weight on far-wall beams (`lidar_aspect_ratio`), or a health-based speed cap would help.
