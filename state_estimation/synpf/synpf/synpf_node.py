@@ -105,6 +105,7 @@ class SynPF(Node):
         self.CONFIRM_TRAVEL = float(P('confirm_travel_m', 1.0).value)
         self.TELEPORT_FRAC = float(P('teleport_beam_fraction', 0.25).value)
         self.TELEPORT_DIFF = float(P('teleport_beam_diff_m', 0.3).value)
+        self.TELEPORT_MAX_HEALTH = float(P('teleport_max_health', 0.45).value)
         self.USE_DIR_PRIOR = bool(P('race_direction_prior', True).value)
         self.DIR_PRIOR_TOL = math.radians(float(P('race_direction_tol_deg', 35.0).value))
         self.RESET_BACK = float(P('reset_back_window_m', 8.0).value)
@@ -169,6 +170,8 @@ class SynPF(Node):
         self.started = False
         self.pre_loss_pose = None
         self.scan_hist = []
+        self.n_teleport_suppressed = 0
+        self.teleport_log_t = 0.0
         self.cand_dir_ok = None          # candidates whose heading matches the race direction
         self.cand_s = None               # raceline progress of each candidate
         self.track_len = None            # raceline length (m), from /global_waypoints
@@ -515,9 +518,35 @@ class SynPF(Node):
                 frac = max(frac, float(np.mean(np.abs(a[v] - b[v]) > self.TELEPORT_DIFF)))
         self.max_scan_change = max(self.max_scan_change, frac)
         if frac > self.TELEPORT_FRAC:
+            # The "barely moved" limits are absolute, so at 5-7 m/s one scan interval passes them while a fast
+            # turn shifts many beams by > 0.3 m (16-35 false resets per 100 s at global_limit 0.5-0.6). A real
+            # reset moves the car somewhere else, so the new scan no longer fits the map at the pose predicted
+            # from odometry; a fast turn still does. Only the first case is a reset.
+            h_pred = self.compute_health(self.predicted_pose(), ranges) if self.pose is not None else 0.0
+            if h_pred >= self.TELEPORT_MAX_HEALTH:
+                self.n_teleport_suppressed += 1
+                if now - self.teleport_log_t > 5.0:
+                    self.teleport_log_t = now
+                    self.get_logger().info(
+                        f'scan jump ({frac * 100:.0f}% of beams) ignored: scan still fits the map at the predicted '
+                        f'pose (health {h_pred:.2f}); {self.n_teleport_suppressed} ignored so far')
+                return
             self.scan_hist.clear()
             self.start_reloc(now, f'{frac * 100:.0f}% of beams jumped between two scans with no odometry '
-                                  f'motion (checkpoint reset)', teleport=True)
+                                  f'motion, health at predicted pose {h_pred:.2f} (checkpoint reset)', teleport=True)
+
+    def predicted_pose(self):
+        """Last filter pose moved by the odometry step since the last filter update (what mcl() will start from)."""
+        cur, last = self.odom_pose, self.last_upd_odom
+        if last is None:
+            return self.pose
+        c, s = math.cos(last[2]), math.sin(last[2])
+        dx, dy = cur[0] - last[0], cur[1] - last[1]
+        lx, ly = c * dx + s * dy, -s * dx + c * dy            # step in the old odom base frame
+        x, y, th = self.pose
+        return np.array([x + math.cos(th) * lx - math.sin(th) * ly,
+                         y + math.sin(th) * lx + math.cos(th) * ly,
+                         float(wrap(th + wrap(cur[2] - last[2])))])
 
     # ------------------------------------------------------- learned checkpoints
     def update_learning(self):

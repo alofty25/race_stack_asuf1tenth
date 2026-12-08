@@ -48,6 +48,8 @@ synpf:
     confirm_travel_m: 1.0        # ...or after driving this far with good map agreement
     teleport_beam_fraction: 0.25 # kidnap if this share of beams changes by more than... (driving: 0.01-0.05,
     teleport_beam_diff_m: 0.3    # ...this within ~4 scans while odometry shows no motion   resets: ~0.4)
+    teleport_max_health: 0.45    # ...and the scan fits the map at the odometry-predicted pose worse than this
+                                 # (compete sweep: real resets 0.00-0.18, fast-turn false alarms 0.66-0.97)
     race_direction_prior: true   # relocalize only to headings along the raceline (from /global_waypoints)
     race_direction_tol_deg: 35.0
     reset_back_window_m: 8.0     # after a reset, search first this far behind the last pose along the raceline

@@ -133,10 +133,11 @@ Ordered by expected value:
 3. **Along-track observability on long straights.** On the compete bottom straight the 10 m lidar sees mostly
    parallel walls, and the estimate can sit up to ±0.28 m off along the track (cross-track stays at 2–3 cm).
    More beams, extra weight on far-wall beams (`lidar_aspect_ratio`), or a health-based speed cap would help.
-4. **Kidnap detector false positives.** `check_teleport` fires now and then without a reset (26–28% of beams
-   changed against a 0.25 threshold). The relocalization lands correctly, but the car stops briefly. Comparing
-   against the scan predicted from odometry, rather than the previous raw scan, would separate turning from
-   teleporting.
+4. **Kidnap detector at speed (fixed, keep an eye on it).** `check_teleport` used to fire 16–35 times per 100 s
+   at `global_limit` 0.5–0.6: one scan interval stays under its absolute "no motion" limits while a fast turn
+   shifts many beams. It now also needs the scan to stop fitting the map at the odometry-predicted pose
+   (`teleport_max_health` 0.45; real resets score 0.00–0.18, false alarms 0.66–0.97). Result at 0.5: 0 losses,
+   15.2 s laps (38 s at 0.2). Above 0.5 the limit is the controller (collisions at 0.6–0.7), not localization.
 5. **Make the bridge robust.** Publish from a separate thread or queue, so DDS discovery can't block the
    simulator lockstep.
 6. **Map provenance.** If ground-truth-built maps aren't allowed, rebuild them with poses from a slow SynPF run.

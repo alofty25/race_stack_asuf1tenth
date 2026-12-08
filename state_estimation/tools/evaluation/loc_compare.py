@@ -66,7 +66,7 @@ class LocCompare(Node):
     def status_cb(self, m):
         if m.data != self.status:
             self.status_changes += 1
-            if self.status and m.data != 'tracking':
+            if self.status and m.data != 'TRACKING':
                 self.not_tracking += 1
         self.status = m.data
 
