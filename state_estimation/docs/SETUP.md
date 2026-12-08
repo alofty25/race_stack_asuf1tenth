@@ -109,7 +109,7 @@ window and press **Connect**. The WSL IP changes after `wsl --shutdown` or a reb
   for about 330 ms. Use RViz or a long-running node instead.
 - **Ground-truth tools are for practice only.** Most scripts in `state_estimation/tools/` read the simulator's
   ground truth, which the IROS rules forbid at race time. Nothing in the race stack uses them.
-- **Real car:** this branch tunes `state_estimation/config/ekf.yaml` and `NUC2/slam/f110_2d_loc.lua` for the
-  simulator, and the real car has no `odom→base_link` publisher for this branch's localizers yet. Read item 2
-  of "What can be improved" in [`../README.md`](../README.md) before running it on hardware.
+- **Real car:** the launch files pick separate simulator and real-car configs automatically (`sim:=true
+  sim_type:=autodrive` = simulator). Nothing has been tested on hardware yet: follow
+  [`REAL_CAR_PLAN.md`](REAL_CAR_PLAN.md).
 - **Results to expect** and the history of the fixes: [`WORK_SUMMARY.md`](WORK_SUMMARY.md).

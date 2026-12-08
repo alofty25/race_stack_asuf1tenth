@@ -14,7 +14,7 @@ Many take the world→map transform of a map as `THETA_DEG TX TY`. For the `_gt`
 ## race/
 | Script | Use |
 |---|---|
-| `race.sh [--compete] [--rviz] [--no-race] [--loc synpf\|slam] [--sim-dir DIR]` | One-command launcher: base system, Windows simulator, time trials and a live laps/collisions line. Copy it to `~/ws/race.sh`. Setup on a new laptop: [`../docs/SETUP.md`](../docs/SETUP.md). |
+| `race.sh [--compete] [--rviz] [--no-race] [--loc synpf\|slam] [--shadow] [--sim-dir DIR]` | One-command launcher: base system, Windows simulator, time trials and a live laps/collisions line. Copy it to `~/ws/race.sh`. Setup on a new laptop: [`../docs/SETUP.md`](../docs/SETUP.md). |
 
 ## map_building/ (offline, practice sessions)
 | Script | Use |
@@ -31,6 +31,7 @@ Many take the world→map transform of a map as `THETA_DEG TX TY`. For the `_gt`
 | Script | Use |
 |---|---|
 | `calib_err.py THETA TX TY [SECONDS]` | Localization error timeline against ground truth. |
+| `loc_compare.py [OUT.csv]` | **No ground truth (real car):** SynPF `/pf/pose` vs the reference TF `map→base_link` (Cartographer in shadow mode, or a bag's TF in replay), with health, status, speed and CPU; CSV + summary on Ctrl+C. Usage for live and replay in the file header. |
 | `reset_cycle_log.py THETA TX TY SECONDS OUT.npy` | 40 Hz log of ground truth, odometry speed, estimate and collisions; the input for the analysis scripts below. |
 | `err_where.py`, `along_profile.py`, `pass_profile.py`, `lag.py`, `lat_stats.py FILE.npy [WAYPOINTS.json]` | Where large errors happen; along-track error on the compete bottom straight (overall and per pass); estimate lag; lateral error to the raceline. |
 | `collision_spots.py THETA TX TY SECONDS` | Where collisions happen, with the localization error at that moment. |

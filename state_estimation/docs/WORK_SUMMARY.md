@@ -51,8 +51,9 @@ Launch: `base_system_launch.xml ... map_name:=iros_2026_compete_gt loc_algorithm
 | Ignore laps shorter than 5 s | `lap_analyser.py` | Localization jumps were counted as laps |
 | Regenerated racelines | `maps/*_gt/global_waypoints.json` (+ sector files) | Old compete raceline had no wall clearance |
 
-**Shared with the real car (check before merging):** `state_estimation/config/ekf.yaml` (IMU off, velocity-only
-odometry) and `NUC2/slam/f110_2d_loc.lua` were tuned for the simulator.
+**Real car:** the simulator configs are now separate (`ekf_autodrive.yaml`, `config/AUTODRIVE/f110_2d_loc.lua`,
+`synpf_params.yaml`). The real car uses the upstream EKF and Cartographer files, plus `synpf_params_car.yaml`
+and EKF-published `odom→base_link` when SynPF runs. Untested on hardware: see `REAL_CAR_PLAN.md`.
 
 ## Still open
 - **Sim time:** the bridge stamps wall time. Fixing it would let the IMU back in.

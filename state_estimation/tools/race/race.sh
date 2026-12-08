@@ -13,6 +13,7 @@
 #    --no-race       only base system + sim (drive yourself, e.g. keyboard)
 #    --no-sim        don't auto-open the Windows simulator
 #    --rviz          also open RViz
+#    --shadow        with --loc slam: also run SynPF isolated (compare: tools/evaluation/loc_compare.py)
 #    --sim-dir DIR   folder holding iros2026_practice/ and iros2026_compete/
 #                    (WSL path; default $AUTODRIVE_DIR or /mnt/c/AutoDRIVE)
 #    -h | --help
@@ -28,6 +29,7 @@ LOC=synpf
 RACE=1
 OPEN_SIM=1
 RVIZ=0
+SHADOW=False
 TRACK=practice
 MAP_SET=0
 WS=${RACE_WS:-$HOME/ws}
@@ -42,8 +44,9 @@ while [ $# -gt 0 ]; do
     --no-race) RACE=0 ;;
     --no-sim) OPEN_SIM=0 ;;
     --rviz) RVIZ=1 ;;
+    --shadow) SHADOW=True ;;
     --sim-dir) SIM_DIR="$2"; shift ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "unknown option: $1 (try --help)"; exit 1 ;;
   esac
   shift
@@ -95,7 +98,7 @@ fi
 say "track: $TRACK   map: $MAP   localization: $LOC"
 say "starting base system  -> log: $LOGS/base_system.log"
 ros2 launch stack_master base_system_launch.xml map_name:=$MAP sim:=true sim_type:=autodrive \
-  racecar_version:=NUC2 loc_algorithm:=$LOC > "$LOGS/base_system.log" 2>&1 &
+  racecar_version:=NUC2 loc_algorithm:=$LOC synpf_shadow:=$SHADOW > "$LOGS/base_system.log" 2>&1 &
 disown
 
 if ! timeout 60 bash -c 'until ss -ltn | grep -q ":4567 "; do sleep 1; done'; then

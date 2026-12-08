@@ -6,6 +6,7 @@
   <arg name="sim" default="False" description="True/False if you want to run simulation" />
   <arg name="sim_type" default="autodrive" description="Simulator backend: 'autodrive' / 'gym'" />
   <arg name="loc_algorithm" default="slam" description="'slam' / 'synpf' to switch localisation algorithm" />
+  <arg name="synpf_shadow" default="False" description="With loc_algorithm:=slam, also run SynPF isolated for comparison" />
   <arg name="remote" default="False" description="Whether to run in remote mode (Pi 4 runs vesc and lidar)" />
 
   <let name="sensors_config" value="$(find-pkg-share stack_master)/config/sensors.yaml" />
@@ -55,6 +56,9 @@
       <arg name="map_name" value="$(var map_name)" />
       <arg name="frenet_bool" value="True" />
       <arg name="loc_algorithm" value="$(var loc_algorithm)" />
+      <arg name="sim" value="$(var sim)" />
+      <arg name="sim_type" value="$(var sim_type)" />
+      <arg name="synpf_shadow" value="$(var synpf_shadow)" />
     </include>
   </group>
 

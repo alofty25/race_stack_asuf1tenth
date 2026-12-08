@@ -6,21 +6,9 @@ options = {
   trajectory_builder = TRAJECTORY_BUILDER,
   map_frame = "map",
   tracking_frame = "base_link",
-  published_frame = "odom",  -- was "base_link": that made Cartographer publish map->base_link
-    -- directly while autodrive_adapter's kinematic odom ALSO independently publishes
-    -- odom->base_link, giving base_link two competing parents at once. TF requires a
-    -- single parent per frame; any momentary Cartographer publish lag under that setup
-    -- broke the whole map->base_link chain outright ("two or more unconnected trees").
-    -- With provide_odom_frame=false (below), Cartographer publishes exactly one edge,
-    -- map->published_frame, i.e. map->odom here — leaving odom->base_link solely owned
-    -- by autodrive_adapter's kinematic odom, no dual-parent conflict, standard REP105
-    -- map->odom->base_link chain, graceful degradation (stale map->odom offset instead
-    -- of a hard TF break) if Cartographer lags briefly.
-  odom_frame = "odom",  -- unused when provide_odom_frame=false; kept for clarity/parity
-  provide_odom_frame = false,  -- MUST stay false: true would make Cartographer ALSO
-    -- publish odom_frame->published_frame, which is a self-transform ("odom"->"odom")
-    -- since both are set to "odom" above — invalid, gets silently dropped, breaks
-    -- localization entirely (confirmed live: car wouldn't move at all with true here).
+  published_frame = "base_link",  --Change to "odom" for REP105 compliance (but worse performance)
+  odom_frame = "odom",
+  provide_odom_frame = false,
   use_odometry = true,
   use_nav_sat = false,
   num_laser_scans = 1,
@@ -46,7 +34,7 @@ MAP_BUILDER.use_trajectory_builder_2d = true
 MAP_BUILDER.use_trajectory_builder_3d = false
 MAP_BUILDER.num_background_threads = 4.0
 TRAJECTORY_BUILDER_2D.use_imu_data = false
-TRAJECTORY_BUILDER_2D.max_range = 9.9  -- lidar range_max is 10 m; max-range returns are "no hit", not walls (was 25)
+TRAJECTORY_BUILDER_2D.max_range = 25.0
 TRAJECTORY_BUILDER_2D.min_range = 0.05
 TRAJECTORY_BUILDER.pure_localization_trimmer = {
     max_submaps_to_keep = 5,
@@ -59,15 +47,12 @@ POSE_GRAPH.optimize_every_n_nodes = 5
 POSE_GRAPH.global_sampling_ratio = 0.05
 POSE_GRAPH.constraint_builder.sampling_ratio = 0.05
 
--- Phase 1: scan-matcher prior weights back to Cartographer defaults (were x0.5 rotation, x0.4 translation),
--- so the matcher stops wandering away from the odometry prediction (map->odom jumps, parked drift).
--- TRAJECTORY_BUILDER_2D.ceres_scan_matcher.rotation_weight = 0.5 * TRAJECTORY_BUILDER_2D.ceres_scan_matcher.rotation_weight
+TRAJECTORY_BUILDER_2D.ceres_scan_matcher.rotation_weight = 0.5 * TRAJECTORY_BUILDER_2D.ceres_scan_matcher.rotation_weight
 
--- TRAJECTORY_BUILDER_2D.ceres_scan_matcher.translation_weight = 0.4 * TRAJECTORY_BUILDER_2D.ceres_scan_matcher.translation_weight
+TRAJECTORY_BUILDER_2D.ceres_scan_matcher.translation_weight = 0.4 * TRAJECTORY_BUILDER_2D.ceres_scan_matcher.translation_weight
 
--- Phase 1: odometry constraints back on (were 0, so nothing tied consecutive poses to odometry)
-POSE_GRAPH.optimization_problem.odometry_rotation_weight = 1e5
-POSE_GRAPH.optimization_problem.odometry_translation_weight = 1e5
+POSE_GRAPH.optimization_problem.odometry_rotation_weight = 0
+POSE_GRAPH.optimization_problem.odometry_translation_weight = 0
 --POSE_GRAPH.optimization_problem.local_slam_pose_rotation_weight = 1.25 * POSE_GRAPH.optimization_problem.local_slam_pose_rotation_weight
 
 

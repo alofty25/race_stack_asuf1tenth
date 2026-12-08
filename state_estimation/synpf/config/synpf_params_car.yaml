@@ -1,0 +1,71 @@
+# REAL CAR (NUC2) starting point for SynPF. Derived from the AutoDRIVE-tuned synpf_params.yaml; lines
+# marked CAR differ from the simulator. Untested on hardware: tune per state_estimation/docs/REAL_CAR_PLAN.md.
+# Selected by state_estimation_launch.xml whenever the AutoDRIVE simulator is NOT running.
+synpf:
+  ros__parameters:
+    # --- SynPF core (defaults from ForzaETH cfg/pf2_params.yaml unless noted) ---
+    max_particles: 2000          # CAR: try 3000 if the NUC has CPU headroom (shadow mode shows it)
+    des_lidar_beams: 21
+    squash_factor: 2.2
+    max_range: 10.0              # CAR: Hokuyo UST-10LX rated range (10 m)
+    range_method: glt            # giant lookup table, fastest on CPU
+    theta_discretization: 150
+    z_hit: 0.85
+    z_short: 0.10
+    z_max: 0.025
+    z_rand: 0.025
+    sigma_hit: 0.15              # CAR: start here; try 0.10 if the real map is accurate (replay first)
+    lambda_short: 0.25
+    alpha_1: 0.5                 # TUM motion model
+    alpha_2: 0.015
+    alpha_3: 0.3                 # SynPF 1.0; wheel odometry is calibrated (Phase 1), 1.0 lets the cloud
+                                 # wander along featureless straights
+    alpha_4: 0.1
+    odom_scale_online: false     # learn the wheel-odometry scale from the scan-corrected lap distance. Off: with
+                                 # the corrected wheel radius (0.0588) odometry is within 0.6 % of ground truth,
+                                 # and the learned scale reads ~1 % high (1.002 practice, 1.011 compete), so it
+                                 # would add error. Turn on if the odometry scale changes (e.g. other sim load).
+    odom_scale_init: 1.0         # fixed scale on wheel odometry (used as the start value when learning)
+    trans_noise_bias: 0.0       # SynPF 0.5 (forward-shifted noise): made the pose run 3 m ahead on the
+                                 # compete straight after resets (Phase 3 test)
+    lam_thresh: 0.1
+    lidar_aspect_ratio: 3.5
+    scan_topic: /scan
+    odom_topic: /early_fusion/odom  # CAR: the EKF publishes odom->base_link on the car, so SynPF must read the same source
+
+    # --- health and relocalization (added) ---
+    health_beams: 120            # beams used to score agreement with the map
+    health_tol: 0.25             # a beam "agrees" if within this many metres of the map
+    lost_health: 0.35            # below this for lost_time_s -> relocalize
+    lost_time_s: 0.3
+    kidnap_health: 0.15          # below this -> relocalize immediately (checkpoint reset)
+    good_health: 0.55            # 5 updates above this -> tracking again
+    reloc_grid_m: 0.2            # candidate position spacing
+    reloc_headings: 72           # candidate headings (5 deg)
+    reloc_beams: 60
+    reloc_candidates: 12         # distinct hypotheses seeded
+    reloc_wall_clearance_m: 0.15
+    reloc_retry_s: 1.0
+    reloc_max_stop_s: 1.0        # hold the car still at most this long per loss
+    confirm_dominance: 0.9       # relocalization confirmed when the best cluster holds this weight share...
+    confirm_travel_m: 1.0        # ...or after driving this far with good map agreement
+    teleport_beam_fraction: 0.35 # CAR: no checkpoint teleports on the car; fewer false kidnaps from people near the track
+    teleport_beam_diff_m: 0.3    # ...this within ~4 scans while odometry shows no motion   resets: ~0.4)
+    race_direction_prior: true   # relocalize only to headings along the raceline (from /global_waypoints)
+    race_direction_tol_deg: 35.0
+    reset_back_window_m: 8.0     # after a reset, search first this far behind the last pose along the raceline
+    use_learned_checkpoints: false  # Phase 3: a wrongly learned checkpoint captured every later reset on the
+                                    # compete track (look-alike corridors pass the health check); the search
+                                    # below is reliable on the accurate maps. Settings kept for experiments:
+    checkpoint_back_fraction: 0.75  # after a reset, use the nearest learned checkpoint up to this share of a lap back
+    checkpoint_search_radius_m: 3.0   # learned checkpoints are search regions, not exact poses
+    checkpoint_search_angle_deg: 25.0
+    checkpoint_min_health: 0.85       # only seed on a learned checkpoint the scan fits strongly; a checkpoint
+                                      # learned from a wrong fix otherwise attracts relocalizations
+    checkpoint_file: ''          # learned reset poses; default ~/.ros/synpf_checkpoints_<map_name>.json
+    checkpoint_learn_travel_m: 6.0  # learn a checkpoint after driving this far with a solid fix (long enough
+                                    # for a wrong post-reset fix to have been corrected first)
+    reloc_global_margin: 0.08    # ignore the raceline window if the best pose along the race direction has
+                                 # this much higher health (breaks loops after a wrong fix; needs an accurate map)
+    lost_window_m: 8.0          # after a health-based loss, search first +-this far along the raceline
+    start_window_m: 6.0          # at start-up, search first +-this far around the raceline start

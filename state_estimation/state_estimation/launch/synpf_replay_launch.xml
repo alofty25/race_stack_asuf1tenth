@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!-- Offline SynPF replay of a real-car bag (REAL_CAR_PLAN.md stage 2), on a laptop, no hardware.
+
+     1. ros2 launch state_estimation synpf_replay_launch.xml map_name:=<track>
+     2. ros2 bag play <bag> --clock --remap /tf:=/bag/tf
+     3. python3 state_estimation/tools/evaluation/loc_compare.py replay.csv \
+          --ros-args -r /tf:=/bag/tf -p use_sim_time:=true -p health_topic:=/localization/health \
+          -p status_topic:=/localization/status
+
+     The bag needs /scan, /early_fusion/odom, /tf_static and /tf (Cartographer's map->base_link = the reference).
+     The bag's /tf is remapped so it can't mix with SynPF's map->odom. SynPF reads the recorded EKF output, so
+     no EKF runs here. -->
+<launch>
+    <arg name="map_name" />
+    <arg name="params" default="synpf_params_car.yaml" description="file in synpf/config" />
+    <let name="map_path" value="$(find-pkg-share stack_master)/maps/$(var map_name)" />
+
+    <node pkg="synpf" exec="synpf_node" name="synpf" output="screen">
+        <param from="$(find-pkg-share synpf)/config/$(var params)" />
+        <param name="map_name" value="$(var map_name)" />
+        <param name="use_sim_time" value="True" />
+    </node>
+
+    <node pkg="nav2_map_server" name="map_server" exec="map_server" output="screen">
+        <param name="yaml_filename" value="$(var map_path)/$(var map_name).yaml" />
+        <param name="use_sim_time" value="True" />
+    </node>
+    <node pkg="nav2_lifecycle_manager" name="lifecycle_manager" exec="lifecycle_manager" output="screen">
+        <param name="autostart" value="True" />
+        <param name="node_names" value="[map_server]" />
+        <param name="use_sim_time" value="True" />
+    </node>
+
+    <!-- /global_waypoints for SynPF's race-direction prior and startup search -->
+    <node pkg="global_planner" name="global_republisher" exec="global_trajectory_publisher">
+        <param name="map_path" value="$(var map_path)" />
+        <param name="use_sim_time" value="True" />
+    </node>
+</launch>

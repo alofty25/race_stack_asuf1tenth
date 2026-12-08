@@ -32,7 +32,8 @@ Related files outside `state_estimation/` (they are state-estimation inputs or c
 |---|---|
 | `base_system/simulators/autodrive/f110_autodrive/` | AutoDRIVE adapter: publishes `/scan`, wheel odometry `/odom` and `odom→base_link` from encoders and steering. Wheelbase, wheel radius and steering scale are set in `launch/autodrive_launch.xml`. |
 | `supervisor/stack_master/maps/iros_2026_gt`, `iros_2026_compete_gt` | Accurate maps for SynPF (2–3 cm wall error), with racelines regenerated on them. |
-| `supervisor/stack_master/config/NUC2/slam/f110_2d_loc.lua` | Cartographer localization config (shared with the real car). |
+| `supervisor/stack_master/config/AUTODRIVE/f110_2d_loc.lua` | Cartographer localization config for the simulator (`map→odom`). |
+| `supervisor/stack_master/config/NUC2/slam/f110_2d_loc.lua` | Cartographer localization config for the real car (upstream, unchanged). |
 | `supervisor/stack_master/config/mux.yaml` | `safety_stop` mux input (priority 200), used by the localization watchdog and by SynPF while it relocalizes. |
 
 ## Current stack (AutoDRIVE, `loc_algorithm:=synpf`)
@@ -84,6 +85,21 @@ ros2 launch stack_master time_trials_launch.xml racecar_version:=NUC2 ctrl_algo:
 `loc_algorithm` defaults to `slam` (Cartographer). Cartographer needs the original maps (`iros_2026`,
 `iros_2026_compete`), because the `_gt` maps have no `.pbstream`.
 
+**Simulator vs real car.** `state_estimation_launch.xml` picks the configs from `sim` / `sim_type`:
+
+| | AutoDRIVE (`sim:=true sim_type:=autodrive`) | Real car |
+|---|---|---|
+| EKF | `config/ekf_autodrive.yaml` (IMU off, vx + yaw rate, 50 Hz) | `config/ekf.yaml` (upstream: IMU on, 15 Hz); with SynPF: 50 Hz and `publish_tf: true` |
+| Cartographer | `stack_master/config/AUTODRIVE/f110_2d_loc.lua` (publishes `map→odom`) | `NUC2/slam/f110_2d_loc.lua` (upstream, publishes `map→base_link`) |
+| SynPF | `synpf/config/synpf_params.yaml` (odometry `/odom` from the adapter) | `synpf_params_car.yaml` (odometry `/early_fusion/odom`) |
+| `odom→base_link` | AutoDRIVE adapter | EKF, only with `loc_algorithm:=synpf` |
+
+**Shadow mode** (`synpf_shadow:=true` with `loc_algorithm:=slam`; `race.sh --loc slam --shadow` in the simulator):
+SynPF runs next to Cartographer with its `/tf`, `/safety_stop` and `/localization/*` moved under `/synpf/`, so it
+can't affect the car. Compare the two with [`tools/evaluation/loc_compare.py`](state_estimation/tools/evaluation/loc_compare.py).
+**Bag replay** on a laptop: `synpf_replay_launch.xml` (steps in the file). Real-car test plan:
+[`docs/REAL_CAR_PLAN.md`](state_estimation/docs/REAL_CAR_PLAN.md).
+
 **Launcher and new machines:** [`state_estimation/tools/race/race.sh`](state_estimation/tools/race/race.sh) starts the base
 system, the Windows simulator and time trials in one go (`~/ws/race.sh --compete`). Setting the stack up
 on another laptop: [`state_estimation/docs/SETUP.md`](state_estimation/docs/SETUP.md).
@@ -117,14 +133,9 @@ Ordered by expected value:
    real-time factor (0.5–1.0). That is why the IMU is off: integrated gyro heading came out 0.9–1.8× the truth.
    Publishing sim time (`/clock` plus `use_sim_time`) would let the EKF fuse the IMU again and make all rates
    consistent.
-2. **Split simulator configs from real-car configs.** `state_estimation/config/ekf.yaml` (IMU off, velocity-only
-   odometry) and `NUC2/slam/f110_2d_loc.lua` were tuned for AutoDRIVE but are shared with the real car. Move the
-   simulator versions to an `AUTODRIVE/` config folder, as was already done for `l1_params.yaml`, and restore
-   the real-car files. **Also fix TF ownership before driving the real car:** on NUC2 neither the VESC
-   odometry node nor the EKF publishes `odom→base_link` (both `publish_tf: false`), because upstream
-   Cartographer published `map→base_link` directly. This branch's lua and SynPF publish `map→odom`, so
-   set `publish_tf: true` in the EKF (and point SynPF's `odom_topic` at `/early_fusion/odom`) or in the VESC
-   node, otherwise the TF chain breaks and the watchdog keeps the car stopped.
+2. **Real-car trial.** The configs are split and TF ownership is handled (see "Simulator vs real car"),
+   but nothing has run on hardware yet. Follow [`docs/REAL_CAR_PLAN.md`](state_estimation/docs/REAL_CAR_PLAN.md): bag replay, shadow mode,
+   slow laps, speed ramp. Check the `vesc.yaml` wheelbase (0.25 m) against the chassis first.
 3. **Along-track observability on long straights.** On the compete bottom straight the 10 m lidar sees mostly
    parallel walls, and the estimate can sit up to ±0.28 m off along the track (cross-track stays at 2–3 cm).
    More beams, extra weight on far-wall beams (`lidar_aspect_ratio`), or a health-based speed cap would help.

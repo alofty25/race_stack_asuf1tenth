@@ -51,6 +51,8 @@
             <arg name="mapping_bool" value="True" />
             <arg name="map_name" value="$(var map_name)" />
             <arg name="frenet_bool" value="False" />
+            <arg name="sim" value="$(var sim)" />
+            <arg name="sim_type" value="$(var sim_type)" />
         </include>
     </group>
 
