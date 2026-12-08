@@ -145,7 +145,8 @@ done
 say "${c_ok}simulator connected${c_off}"
 sleep 3
 
-[ $RVIZ = 1 ] && { say "opening RViz"; rviz2 > "$LOGS/rviz.log" 2>&1 & }
+RVIZ_CFG=${RVIZ_CFG:-$WS/src/race_stack/state_estimation/tools/race/autodrive.rviz}
+[ $RVIZ = 1 ] && { say "opening RViz ($RVIZ_CFG)"; rviz2 -d "$RVIZ_CFG" > "$LOGS/rviz.log" 2>&1 & }
 
 # 3) racing controller
 if [ $RACE = 1 ]; then

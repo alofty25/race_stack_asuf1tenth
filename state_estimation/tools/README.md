@@ -14,7 +14,7 @@ Many take the world→map transform of a map as `THETA_DEG TX TY`. For the `_gt`
 ## race/
 | Script | Use |
 |---|---|
-| `race.sh [--compete] [--rviz] [--no-race] [--loc synpf\|slam] [--shadow] [--sim-dir DIR]` | One-command launcher: base system, Windows simulator, time trials and a live laps/collisions line. Copy it to `~/ws/race.sh`. Setup on a new laptop: [`../docs/SETUP.md`](../docs/SETUP.md). |
+| `race.sh [--compete] [--rviz] [--no-race] [--loc synpf\|slam] [--shadow] [--sim-dir DIR]` | One-command launcher: base system, Windows simulator, time trials and a live laps/collisions line. Copy it to `~/ws/race.sh`. Setup on a new laptop: [`../docs/SETUP.md`](../docs/SETUP.md). `--rviz` opens `race/autodrive.rviz` (map, scan, raceline, track bounds, poses, controller markers; `RVIZ_CFG` overrides). |
 
 ## map_building/ (offline, practice sessions)
 | Script | Use |
