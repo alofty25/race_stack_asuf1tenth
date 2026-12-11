@@ -1,12 +1,12 @@
 # usage: gen_raceline.sh NEWNAME OLDNAME [REVERSE True/False] [SAFETY_WIDTH m]
-# Installs the map built by build_gt_map.py (expected in ~/ws/phase3/NEWNAME/) into stack_master/maps/NEWNAME
+# Installs the map built by build_gt_map.py or save_carto_map.sh (in ~/ws/phase3/NEWNAME/, or env MAPSRC) into stack_master/maps/NEWNAME
 # (sector files copied from OLDNAME) and runs the global planner on the saved map (no driving needed).
 set -e
 source ~/ws/install/setup.bash
 SRC=~/ws/src/race_stack/supervisor/stack_master/maps
-N=$1; O=$2; REV=${3:-False}; SW=${4:-0.5}
+N=$1; O=$2; REV=${3:-False}; SW=${4:-0.5}; MAPSRC=${MAPSRC:-~/ws/phase3/$N}
 mkdir -p $SRC/$N
-cp ~/ws/phase3/$N/$N.png ~/ws/phase3/$N/$N.yaml ~/ws/phase3/$N/pf_map.png $SRC/$N/
+cp $MAPSRC/$N.png $MAPSRC/$N.yaml $MAPSRC/pf_map.png $SRC/$N/
 cp $SRC/$O/ot_sectors.yaml $SRC/$O/speed_scaling.yaml $SRC/$N/
 cd ~/ws/phase3
 sed -e "s/reverse_mapping: .*/reverse_mapping: $REV/" \

@@ -144,6 +144,25 @@ mark spread < 10 cm.
 
 Rollback at any point: `loc_algorithm:=slam`.
 
+## 7. Building the map on the car (Cartographer)
+SynPF needs a map, and on the car it can only come from SLAM. The simulator work (tools/README.md,
+"Cartographer mapping") found the NUC2 mapping config `config/NUC2/slam/f110_2d.lua` loses most of the
+accuracy. Car-relevant changes to try, one at a time, each checked offline on a recorded bag:
+1. `max_range 6.0` -> lidar range minus a little (UST-10LX: 10 m -> 9.9); `min_range 0.15` can stay.
+2. `POSE_GRAPH.optimization_problem.odometry_{translation,rotation}_weight` 0 -> 1e5 (Cartographer default).
+3. Remove the x0.5 / x0.4 scan-matcher weight scaling.
+4. `use_online_correlative_scan_matching = true`, `submaps.num_range_data` 100 -> 140.
+5. `published_frame`: the sim needed `"odom"` because the adapter publishes odom->base_link. On the car,
+   first check who publishes odom->base_link while mapping (`ros2 run tf2_tools view_frames`, car parked).
+   If anything does, use `"odom"` there too; `"base_link"` is only right when nothing else publishes it.
+6. Odometry: the car feeds `early_fusion/odom` (EKF with IMU). Check its distance against a measured
+   straight before mapping; the sim EKF (no IMU) was 13 % long and wrecked the map.
+7. Save with `save_carto_map.sh NAME` (runs `/finish_trajectory` first), not only the global_planner button.
+8. Map twice; `map_error.py run1.yaml run2.yaml` must agree within 0.3 % scale and a few cm median,
+   otherwise map a third time and keep the two that agree.
+Record every mapping run with `record_mapping_bag.sh car SECONDS` so configs can be compared offline
+with `carto_offline.sh` (score run against run).
+
 ## Checklist to bring to the track
 
 - [ ] Branch built on the NUC, `range_libc` built there

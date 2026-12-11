@@ -12,6 +12,7 @@
 #    --loc ALGO      localization: synpf or slam (Cartographer)  (default: synpf)
 #    --no-race       only base system + sim (drive yourself, e.g. keyboard)
 #    --no-sim        don't auto-open the Windows simulator
+#    --no-autoconnect  don't click Connect in the simulator window (sim_connect.ps1)
 #    --rviz          also open RViz
 #    --shadow        with --loc slam: also run SynPF isolated (compare: tools/evaluation/loc_compare.py)
 #    --sim-dir DIR   folder holding iros2026_practice/ and iros2026_compete/
@@ -19,8 +20,8 @@
 #    -h | --help
 #
 #  Environment: RACE_WS (colcon workspace, default ~/ws), AUTODRIVE_DIR.
-#  Ctrl+C stops the whole stack. The simulator window stays open and
-#  reconnects by itself next time you run this script.
+#  Ctrl+C stops the whole stack. The simulator window stays open. The script
+#  connects it by itself: sim_connect.ps1 types IP/port and clicks Connect.
 #  Logs: $RACE_WS/logs/
 # ---------------------------------------------------------------------------
 MAP=iros_2026
@@ -29,6 +30,7 @@ LOC=synpf
 RACE=1
 OPEN_SIM=1
 RVIZ=0
+AUTOCONNECT=1
 SHADOW=False
 TRACK=practice
 MAP_SET=0
@@ -43,6 +45,7 @@ while [ $# -gt 0 ]; do
     --loc) LOC="$2"; shift ;;
     --no-race) RACE=0 ;;
     --no-sim) OPEN_SIM=0 ;;
+    --no-autoconnect) AUTOCONNECT=0 ;;
     --rviz) RVIZ=1 ;;
     --shadow) SHADOW=True ;;
     --sim-dir) SIM_DIR="$2"; shift ;;
@@ -96,14 +99,23 @@ fi
 
 # 1) base system (AutoDRIVE bridge + adapter, localization, mux, ...)
 say "track: $TRACK   map: $MAP   localization: $LOC"
+start_base() {
+  # Killed ROS processes leave Fast DDS shared-memory segments in /dev/shm; now and then the next launch
+  # then hangs before any node starts (seen twice in a row after a stop). Clean them first.
+  fastdds shm clean >/dev/null 2>&1
+  ros2 launch stack_master base_system_launch.xml map_name:=$MAP sim:=true sim_type:=autodrive \
+    racecar_version:=NUC2 loc_algorithm:=$LOC synpf_shadow:=$SHADOW > "$LOGS/base_system.log" 2>&1 &
+  disown
+}
 say "starting base system  -> log: $LOGS/base_system.log"
-ros2 launch stack_master base_system_launch.xml map_name:=$MAP sim:=true sim_type:=autodrive \
-  racecar_version:=NUC2 loc_algorithm:=$LOC synpf_shadow:=$SHADOW > "$LOGS/base_system.log" 2>&1 &
-disown
-
+start_base
 if ! timeout 60 bash -c 'until ss -ltn | grep -q ":4567 "; do sleep 1; done'; then
-  echo -e "${c_warn}bridge did not open port 4567 within 60 s - check $LOGS/base_system.log${c_off}"
-  cleanup
+  say "${c_warn}bridge did not start within 60 s -> restarting the base system once${c_off}"
+  stop_all; start_base
+  if ! timeout 120 bash -c 'until ss -ltn | grep -q ":4567 "; do sleep 1; done'; then
+    echo -e "${c_warn}bridge did not open port 4567 - check $LOGS/base_system.log${c_off}"
+    cleanup
+  fi
 fi
 say "AutoDRIVE bridge listening on port 4567"
 
@@ -125,18 +137,29 @@ if [ $OPEN_SIM = 1 ]; then
     # (otherwise closing/stopping the launcher would also close the simulator)
     WIN_DIR=$(wslpath -w "$(dirname "$SIM_EXE")")
     (cd /mnt/c && timeout 20 powershell.exe -NoProfile -Command \
-      "Start-Process -FilePath '$WIN_DIR\\AutoDRIVE Simulator.exe' -WorkingDirectory '$WIN_DIR' -ArgumentList '-ip','$WSL_IP','-port','4567'" \
+      "Start-Process -FilePath '$WIN_DIR\\AutoDRIVE Simulator.exe' -WorkingDirectory '$WIN_DIR' " \
       </dev/null >/dev/null 2>&1)
   else
     echo -e "${c_warn}simulator not found at $SIM_EXE${c_off}"
   fi
 fi
 
-say "waiting for the simulator to connect (it normally connects by itself)..."
+say "waiting for the simulator to connect..."
+# The simulator does not connect on its own after a fresh start (and ignores -ip/-port arguments), so
+# sim_connect.ps1 fills IP + port and clicks its "Disconnected" toggle: a real mouse click (Unity ignores
+# posted window messages); cursor and focused window are put back afterwards. Only clicked while not
+# connected, since clicking the toggle on a live connection disconnects it.
+CONNECT_PS1=$(wslpath -w "$(dirname "$(readlink -f "$0")")/sim_connect.ps1" 2>/dev/null)
+[ -f "$(dirname "$(readlink -f "$0")")/sim_connect.ps1" ] || CONNECT_PS1=$(wslpath -w "$WS/src/race_stack/state_estimation/tools/race/sim_connect.ps1")
+connected() { ss -tn | grep -q 'ESTAB.*:4567 '; }
 waited=0
-until ss -tn | grep -q 'ESTAB.*:4567 '; do
+until connected; do
   sleep 1; waited=$((waited+1))
-  if [ $waited = 30 ]; then
+  if [ $AUTOCONNECT = 1 ] && [ $((waited % 10)) = 5 ] && [ $waited -le 65 ] && ! connected; then
+    (cd /mnt/c && timeout 30 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$CONNECT_PS1" \
+      -Ip "$WSL_IP" -Port 4567 </dev/null >>"$LOGS/sim_connect.log" 2>&1)
+  fi
+  if [ $waited = 70 ]; then
     echo -e "${c_warn}"
     echo "  Not connected yet. In the AutoDRIVE window enter   IP: $WSL_IP    Port: 4567   and press Connect"
     echo -e "${c_off}"

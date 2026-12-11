@@ -14,7 +14,8 @@ Many take the world→map transform of a map as `THETA_DEG TX TY`. For the `_gt`
 ## race/
 | Script | Use |
 |---|---|
-| `race.sh [--compete] [--rviz] [--no-race] [--loc synpf\|slam] [--shadow] [--sim-dir DIR]` | One-command launcher: base system, Windows simulator, time trials and a live laps/collisions line. Copy it to `~/ws/race.sh`. Setup on a new laptop: [`../docs/SETUP.md`](../docs/SETUP.md). `--rviz` opens `race/autodrive.rviz` (map, scan, raceline, track bounds, poses, controller markers; `RVIZ_CFG` overrides). |
+| `race.sh [--compete] [--rviz] [--no-race] [--loc synpf\|slam] [--shadow] [--no-autoconnect] [--sim-dir DIR]` | One-command launcher: base system, Windows simulator, time trials and a live laps/collisions line. Copy it to `~/ws/race.sh`. Setup on a new laptop: [`../docs/SETUP.md`](../docs/SETUP.md). `--rviz` opens `race/autodrive.rviz` (map, scan, raceline, track bounds, poses, controller markers; `RVIZ_CFG` overrides). Connects the simulator by itself (`sim_connect.ps1`); restarts the base system once if the bridge has not opened its port after 60 s (an occasional hang after a stop; stale Fast DDS shared memory is cleaned first). |
+| `sim_connect.ps1 [-Ip IP] [-Port 4567]` | Windows: types IP + port into the AutoDRIVE window and clicks its Disconnected/Connected toggle (a real click; the Unity UI ignores posted window messages). Puts the cursor and the focused window back. Only click while NOT connected: the toggle disconnects a live connection. Positions are fractions of the client area, DPI-aware. |
 
 ## map_building/ (offline, practice sessions)
 | Script | Use |
@@ -26,6 +27,31 @@ Many take the world→map transform of a map as `THETA_DEG TX TY`. For the `_gt`
 | `gen_raceline_dir.sh NEW OLD SAFETY_WIDTH` | Repeat that until the raceline direction matches OLD's: the planner's direction choice is unstable. |
 | `fix_sectors.py NEW` | Set the sector end indices to the new waypoint count. |
 | `compare_racelines.py OLD.json NEW.json MAP.yaml`, `raceline_dir.py FILE.json` | Raceline length, direction, speed and wall clearance. |
+
+### Cartographer mapping (works on the car too: no ground truth needed except for scoring)
+| Script | Use |
+|---|---|
+| `record_mapping_bag.sh TRACK SECONDS` | Record `/scan /odom /early_fusion/odom /tf_static` (+ simulator ground truth and IMU) to `~/ws/bags/TRACK_<time>` (mcap). Start it before `race.sh`. |
+| `carto_offline.sh BAG CONFIG.lua OUT [REF.yaml] [ODOM]` | `cartographer_offline_node` (with the final optimization) -> pbstream -> map at 0.05 m -> score. A config test takes ~1 min. `SKIP=40` drops the start of the bag. |
+| `map_error.py MAP.yaml REF.yaml [--png]` | Map accuracy: both maps reduced to wall-edge points, aligned (grid search + ICP), then wall distance median/p90/p99/max, % of REF walls matched within 10 cm, and the fitted scale. REF can be the `_gt` map (sim) or **another mapping run** (car: no ground truth; two good runs agree within 0.1 % scale). |
+| `carto_to_racemap.py MAP.yaml OUT NAME` | Cartographer grid -> race map (`NAME.png/.yaml`, `pf_map.png`; 255 free, 0 rest): walls at p > 0.55 (the tyre barriers let some beams through), free region connected to the start, small enclosed islands (< 2 m^2) filled. |
+| `save_carto_map.sh NAME [OUT]` | Live mapping: `/finish_trajectory` (final optimization, which the global_planner button skips), `/write_state`, export, `carto_to_racemap.py`. Then `gen_raceline.sh NAME OLD`. |
+| `carto_shadow_mapping.sh` | Sim test: Cartographer mapping next to a SynPF race, TF on `/carto/tf`. |
+
+Mapping config for the simulator: `stack_master/config/AUTODRIVE/f110_2d.lua`, fed with the adapter's `/odom`
+(chosen in `state_estimation_launch.xml`). Findings (three 4-lap compete runs, offline, `_gt` map as reference):
+* Upstream `iros_2026_compete`: median 9.7 cm, p90 25.5, max 44, wall coverage 57 %, scale +2.6 %.
+* The NUC2 mapping config on the same runs: max up to 169 cm. Its faults: `max_range 6` on a 10 m lidar,
+  pose-graph odometry weights 0, matcher prior weights x0.5/x0.4, `published_frame base_link` (two parents
+  for base_link in the sim). In the sim the launch also fed it `early_fusion/odom`, whose path is +13 % long
+  with +5.5 % yaw vs ground truth (sim EKF, IMU off): fed that, Cartographer folds the map (median 2.2 m).
+* New config (online correlative matching, `num_range_data 140`): race map median 2.7-4.4 cm, p90 5.5-8.6,
+  max 12-19, coverage 99 %. Scale within 0.04 % on two runs; one run came out +0.6..0.8 % under every config
+  tried (also with ground-truth odometry; lidar ranges checked unbiased) -> map twice and compare the two
+  maps with `map_error.py`; if the scales differ by more than 0.3 %, map a third time.
+* Checked and rejected: zeroing the scan's `time_increment` (the sim lidar claims a 25 ms sweep) and moving
+  the stamp back 20 ms (measured scan lag vs ground truth) - worse or no better; lower odometry weights;
+  lower matcher prior weights; 2.5 cm submaps; `miss_probability` 0.495; multi-bag offline runs.
 
 ## evaluation/
 | Script | Use |
