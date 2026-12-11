@@ -51,7 +51,7 @@ Mapping config for the simulator: `stack_master/config/AUTODRIVE/f110_2d.lua`, f
   was one step's ds/dt; the bridge delivers in bursts (a short step after a long one), so single-step speeds
   spiked up to 12 m/s and the EKF, which holds the last value, integrated +9..11 %. It now publishes the travel
   over the last 100 ms (`speed_window`). Replaying a recorded run through the sim EKF: distance x1.125 -> x1.009,
-  yaw x1.123 -> x1.011 (adapter pose itself: x1.007 / x1.013). Not yet re-checked live.
+  yaw x1.123 -> x1.011 (adapter pose itself: x1.007 / x1.013). Live (675 m, up to 6.5 m/s): x1.021 / x1.015.
 * New config (online correlative matching, `num_range_data 140`): race map median 2.7-4.4 cm, p90 5.5-8.6,
   max 12-19, coverage 99 %. Scale within 0.04 % on two runs; one run came out +0.6..0.8 % under every config
   tried (also with ground-truth odometry; lidar ranges checked unbiased) -> map twice and compare the two
@@ -61,6 +61,11 @@ Mapping config for the simulator: `stack_master/config/AUTODRIVE/f110_2d.lua`, f
   (`gen_raceline_dir.sh carto_live_compete iros_2026_compete_gt 0.5`), then 4 laps of SynPF on that map at the
   0.2 cap: 0 collisions, best lap 37.0 s, localization vs ground truth median 6.2 cm, p90 18 cm (on the `_gt`
   map: 4.1 cm median; the difference is roughly the map's own wall error).
+* Practice track (one 6-lap recording, vs `iros_2026_gt`): new config median 2.7 cm, p90 4.7, max 10, coverage
+  99.9 %, scale +0.4 %; NUC2 config 3.4 / 8.1 / 13 cm, 97 %; slam_toolbox 5.5 / 11.3 / 19 cm, 84 %; upstream
+  `iros_2026` 10.1 / 23.6 / 45 cm, 50 %.
+* Speed sweep on the live Cartographer map (`carto_live_compete`, EKF fix in): caps 0.2-0.6, 0 collisions,
+  localization median 5.4-6.6 cm, along-track p90 8.2-11.2 cm, top speed 6.5 m/s.
 * Other tracks (synthetic bags, `synth_mapping_bag.py`; the map image is the reference): Berlin (~60 m lap,
   3.5 laps at 1.2 m/s) median 3.6 cm, p90 5.9, max 9, coverage 100 % (NUC2 config: max 56 cm). Big tracks with
   long straights are harder: Spielberg (~330 m lap, 3 m/s) median 10 cm, max 85 cm, coverage 34 %; Vegas
