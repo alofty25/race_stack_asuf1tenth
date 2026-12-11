@@ -49,6 +49,11 @@ Mapping config for the simulator: `stack_master/config/AUTODRIVE/f110_2d.lua`, f
   max 12-19, coverage 99 %. Scale within 0.04 % on two runs; one run came out +0.6..0.8 % under every config
   tried (also with ground-truth odometry; lidar ranges checked unbiased) -> map twice and compare the two
   maps with `map_error.py`; if the scales differ by more than 0.3 %, map a third time.
+* Live (Cartographer mapping in shadow during a SynPF race, saved with `save_carto_map.sh`): race map
+  median 3.9 cm, p90 6.1, max 9, coverage 100 %, scale 0.9998 - same as offline. Raceline generated on it
+  (`gen_raceline_dir.sh carto_live_compete iros_2026_compete_gt 0.5`), then 4 laps of SynPF on that map at the
+  0.2 cap: 0 collisions, best lap 37.0 s, localization vs ground truth median 6.2 cm, p90 18 cm (on the `_gt`
+  map: 4.1 cm median; the difference is roughly the map's own wall error).
 * Checked and rejected: zeroing the scan's `time_increment` (the sim lidar claims a 25 ms sweep) and moving
   the stamp back 20 ms (measured scan lag vs ground truth) - worse or no better; lower odometry weights;
   lower matcher prior weights; 2.5 cm submaps; `miss_probability` 0.495; multi-bag offline runs.
