@@ -68,8 +68,9 @@ Mapping config for the simulator: `stack_master/config/AUTODRIVE/f110_2d.lua`, f
   made Spielberg worse; driving at 1.5 m/s instead of 3 did not help (median 9.3 cm, max 85 cm). Our tracks are
   small, which is where Cartographer is accurate.
 * slam_toolbox 2.8.5 on the same data (defaults except base_link, 9.9 m range): compete runs median 3.3-3.6 cm,
-  p90 8.2-13.9, max 13-76 cm, coverage 87-96 %; Berlin 6.6 cm / max 27 / 70 %. Cartographer (2.7-4.4 cm,
-  max 12-19, 99 %) is better on every run. slam_toolbox with 0.2 m travel between scans folded the compete maps.
+  p90 8.2-13.9, max 13-76 cm, coverage 87-96 %; Berlin 6.6 cm / max 27 / 70 %. Cartographer: 2.7-4.4 cm,
+  max 12-19, 99 %. Medians are similar (slam_toolbox lower on 2 of 3 compete runs), but Cartographer has the
+  smaller worst spots and finds more walls on every run. slam_toolbox with 0.2 m travel between scans folded the compete maps.
 * Checked and rejected: zeroing the scan's `time_increment` (the sim lidar claims a 25 ms sweep) and moving
   the stamp back 20 ms (measured scan lag vs ground truth) - worse or no better; lower odometry weights;
   lower matcher prior weights; 2.5 cm submaps; `miss_probability` 0.495; multi-bag offline runs.
