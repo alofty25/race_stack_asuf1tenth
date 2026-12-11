@@ -37,6 +37,8 @@ Many take the world→map transform of a map as `THETA_DEG TX TY`. For the `_gt`
 | `carto_to_racemap.py MAP.yaml OUT NAME` | Cartographer grid -> race map (`NAME.png/.yaml`, `pf_map.png`; 255 free, 0 rest): walls at p > 0.55 (the tyre barriers let some beams through), free region connected to the start, small enclosed islands (< 2 m^2) filled. |
 | `save_carto_map.sh NAME [OUT]` | Live mapping: `/finish_trajectory` (final optimization, which the global_planner button skips), `/write_state`, export, `carto_to_racemap.py`. Then `gen_raceline.sh NAME OLD`. |
 | `carto_shadow_mapping.sh` | Sim test: Cartographer mapping next to a SynPF race, TF on `/carto/tf`. |
+| `synth_mapping_bag.py MAP.yaml OUT [--seconds] [--speed] [--odom-scale] [--yaw-scale]` | Mapping bag on **any** occupancy map (e.g. the f1tenth_gym tracks Berlin, Spielberg, Vegas): follow-the-gap driver, exact ray-cast scans (1081 beams, 270 deg, 10 m, 1 cm noise, 40 Hz), `/odom` with scale errors like the AutoDRIVE adapter's, `/gt/odom`. No simulator needed; the map itself is the reference. |
+| `slam_toolbox_offline.sh BAG OUT [REF.yaml]` | slam_toolbox (sync mapping, `slam_toolbox_mapping.yaml`) on a bag, same race-map export and score. Works without sudo: `apt-get download ros-jazzy-slam-toolbox` and `dpkg -x` it into `~/ws/debs/root` (the script finds it there). `slam_toolbox_helper.py` turns `/odom` into TF, activates the lifecycle node and saves `/map`. |
 
 Mapping config for the simulator: `stack_master/config/AUTODRIVE/f110_2d.lua`, fed with the adapter's `/odom`
 (chosen in `state_estimation_launch.xml`). Findings (three 4-lap compete runs, offline, `_gt` map as reference):
@@ -45,6 +47,11 @@ Mapping config for the simulator: `stack_master/config/AUTODRIVE/f110_2d.lua`, f
   pose-graph odometry weights 0, matcher prior weights x0.5/x0.4, `published_frame base_link` (two parents
   for base_link in the sim). In the sim the launch also fed it `early_fusion/odom`, whose path is +13 % long
   with +5.5 % yaw vs ground truth (sim EKF, IMU off): fed that, Cartographer folds the map (median 2.2 m).
+  Cause, fixed in the AutoDRIVE adapter (`f110_autodrive/autodrive_adapter.py`, sim only): its published speed
+  was one step's ds/dt; the bridge delivers in bursts (a short step after a long one), so single-step speeds
+  spiked up to 12 m/s and the EKF, which holds the last value, integrated +9..11 %. It now publishes the travel
+  over the last 100 ms (`speed_window`). Replaying a recorded run through the sim EKF: distance x1.125 -> x1.009,
+  yaw x1.123 -> x1.011 (adapter pose itself: x1.007 / x1.013). Not yet re-checked live.
 * New config (online correlative matching, `num_range_data 140`): race map median 2.7-4.4 cm, p90 5.5-8.6,
   max 12-19, coverage 99 %. Scale within 0.04 % on two runs; one run came out +0.6..0.8 % under every config
   tried (also with ground-truth odometry; lidar ranges checked unbiased) -> map twice and compare the two
@@ -54,6 +61,15 @@ Mapping config for the simulator: `stack_master/config/AUTODRIVE/f110_2d.lua`, f
   (`gen_raceline_dir.sh carto_live_compete iros_2026_compete_gt 0.5`), then 4 laps of SynPF on that map at the
   0.2 cap: 0 collisions, best lap 37.0 s, localization vs ground truth median 6.2 cm, p90 18 cm (on the `_gt`
   map: 4.1 cm median; the difference is roughly the map's own wall error).
+* Other tracks (synthetic bags, `synth_mapping_bag.py`; the map image is the reference): Berlin (~60 m lap,
+  3.5 laps at 1.2 m/s) median 3.6 cm, p90 5.9, max 9, coverage 100 % (NUC2 config: max 56 cm). Big tracks with
+  long straights are harder: Spielberg (~330 m lap, 3 m/s) median 10 cm, max 85 cm, coverage 34 %; Vegas
+  median 7 cm, max 106 cm (NUC2: 53 cm / 335 cm). Loop-closure tuning (sampling ratio, search window, weights)
+  made Spielberg worse; driving at 1.5 m/s instead of 3 did not help (median 9.3 cm, max 85 cm). Our tracks are
+  small, which is where Cartographer is accurate.
+* slam_toolbox 2.8.5 on the same data (defaults except base_link, 9.9 m range): compete runs median 3.3-3.6 cm,
+  p90 8.2-13.9, max 13-76 cm, coverage 87-96 %; Berlin 6.6 cm / max 27 / 70 %. Cartographer (2.7-4.4 cm,
+  max 12-19, 99 %) is better on every run. slam_toolbox with 0.2 m travel between scans folded the compete maps.
 * Checked and rejected: zeroing the scan's `time_increment` (the sim lidar claims a 25 ms sweep) and moving
   the stamp back 20 ms (measured scan lag vs ground truth) - worse or no better; lower odometry weights;
   lower matcher prior weights; 2.5 cm submaps; `miss_probability` 0.495; multi-bag offline runs.

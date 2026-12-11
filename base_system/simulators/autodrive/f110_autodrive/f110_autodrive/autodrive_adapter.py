@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import math
+from collections import deque
 import rclpy
 from rclpy.node import Node
 from rclpy.time import Time
@@ -69,6 +70,7 @@ class F110AutoDriveAdapter(Node):
         self.declare_parameter('use_kinematic_odom', True)
         self.declare_parameter('drive_topic', '/drive')
         self.declare_parameter('publish_car_state', False)  # Set to False when state_estimation (carstate_node) is running
+        self.declare_parameter('speed_window', 0.1)  # s; published speed = encoder travel over this window
         self.declare_parameter('watchdog_timeout', 0.2)      # Watchdog timeout threshold in seconds
 
         # Controller tuning parameters
@@ -89,6 +91,7 @@ class F110AutoDriveAdapter(Node):
         self.drive_topic = self.get_parameter('drive_topic').value
         self.publish_car_state = self.get_parameter('publish_car_state').value
         self.watchdog_timeout = self.get_parameter('watchdog_timeout').value
+        self.speed_window = self.get_parameter('speed_window').value
 
         self.Kff_lin = self.get_parameter('Kff_lin').value
         self.Kff_quad = self.get_parameter('Kff_quad').value
@@ -126,6 +129,7 @@ class F110AutoDriveAdapter(Node):
         self.odom_y = 0.0
         self.odom_yaw = 0.0
         self.last_kinematic_time = None
+        self.speed_hist = deque()        # (t_start, t_end, ds) of recent odometry steps, for the windowed speed
 
         # Common subscriptions from AutoDRIVE
         self.lidar_sub = self.create_subscription(
@@ -282,7 +286,19 @@ class F110AutoDriveAdapter(Node):
         # Travel of the rear axle centre since the last step: mean of both wheels' encoder distances
         ds = 0.5 * (self.left_ds + self.right_ds)
         self.left_ds = self.right_ds = 0.0
-        v = ds / dt if dt > 0.0 else 0.5 * (self.left_wheel_speed + self.right_wheel_speed)
+        # Published speed: encoder travel over the last speed_window seconds. ds/dt of a single step is right on
+        # average only when weighted by its own dt; consumers (the EKF) hold the latest value until the next
+        # message, and the bridge delivers in bursts (a short step after a long one), so per-step speeds spiked
+        # (up to 12 m/s at 2 m/s) and integrated to +9..11 % distance. Over 100 ms: within 1 %.
+        if dt > 0.0:
+            t_end = time_now.nanoseconds / 1e9
+            self.speed_hist.append((t_end - dt, t_end, ds))
+            while len(self.speed_hist) > 1 and t_end - self.speed_hist[1][0] >= self.speed_window:
+                self.speed_hist.popleft()
+            span = t_end - self.speed_hist[0][0]
+            v = sum(h[2] for h in self.speed_hist) / span if span > 0.0 else ds / dt
+        else:
+            v = 0.5 * (self.left_wheel_speed + self.right_wheel_speed)
         self.current_speed = v
 
         # Ackermann kinematics: d_yaw = ds / L * tan(steering_angle)
