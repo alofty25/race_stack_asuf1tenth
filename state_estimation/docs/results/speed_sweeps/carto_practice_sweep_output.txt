@@ -1,0 +1,13 @@
+sector_tuner global_limit / Sector0.scaling at start: [0.2, 0.2]
+--- step global_limit=0.20 (collisions so far 0)
+    limit=0.2  dur_s=100.0  collisions=0  laps_full=3  lap_mean_s=25.59  lap_best_s=25.57  v_mean=1.08  v_max=1.79  loc_med_cm=4.2  loc_p90_cm=8.1  loc_max_cm=30.3  along_p90_cm=7.0  cross_p90_cm=5.3  yaw_p90_deg=1.74  raceline_med_cm=3.2  raceline_p90_cm=5.9  raceline_max_cm=6.8  centre_mean_cm=-11.0  centre_absmean_cm=34.6  loc_status_changes=0  left_tracking=0  sim_resets=0  resets_caught_1s=0
+--- step global_limit=0.30 (collisions so far 0)
+    limit=0.3  dur_s=100.0  collisions=0  laps_full=5  lap_mean_s=17.07  lap_best_s=17.05  v_mean=1.6  v_max=2.68  loc_med_cm=4.5  loc_p90_cm=8.8  loc_max_cm=26.3  along_p90_cm=7.8  cross_p90_cm=5.3  yaw_p90_deg=1.78  raceline_med_cm=3.1  raceline_p90_cm=5.9  raceline_max_cm=6.9  centre_mean_cm=-11.9  centre_absmean_cm=35.4  loc_status_changes=0  left_tracking=0  sim_resets=0  resets_caught_1s=0
+--- step global_limit=0.40 (collisions so far 0)
+    limit=0.4  dur_s=100.0  collisions=0  laps_full=7  lap_mean_s=12.79  lap_best_s=12.74  v_mean=2.13  v_max=3.56  loc_med_cm=4.4  loc_p90_cm=8.6  loc_max_cm=28.8  along_p90_cm=7.7  cross_p90_cm=5.3  yaw_p90_deg=1.91  raceline_med_cm=3.1  raceline_p90_cm=6.0  raceline_max_cm=7.4  centre_mean_cm=-13.6  centre_absmean_cm=35.9  loc_status_changes=0  left_tracking=0  sim_resets=0  resets_caught_1s=0
+--- step global_limit=0.50 (collisions so far 0)
+    limit=0.5  dur_s=100.0  collisions=0  laps_full=9  lap_mean_s=10.23  lap_best_s=10.22  v_mean=2.68  v_max=4.43  loc_med_cm=4.6  loc_p90_cm=9.4  loc_max_cm=32.0  along_p90_cm=8.6  cross_p90_cm=5.4  yaw_p90_deg=1.97  raceline_med_cm=3.0  raceline_p90_cm=6.0  raceline_max_cm=8.3  centre_mean_cm=-12.2  centre_absmean_cm=35.5  loc_status_changes=0  left_tracking=0  sim_resets=0  resets_caught_1s=0
+--- step global_limit=0.60 (collisions so far 0)
+    limit=0.6  dur_s=100.0  collisions=0  laps_full=11  lap_mean_s=8.53  lap_best_s=8.5  v_mean=3.18  v_max=5.29  loc_med_cm=4.9  loc_p90_cm=10.1  loc_max_cm=38.0  along_p90_cm=9.4  cross_p90_cm=5.0  yaw_p90_deg=2.24  raceline_med_cm=3.0  raceline_p90_cm=6.3  raceline_max_cm=9.1  centre_mean_cm=-13.8  centre_absmean_cm=35.9  loc_status_changes=0  left_tracking=0  sim_resets=0  resets_caught_1s=0
+restored global_limit=0.2 Sector0.scaling=0.2
+csv: /home/latofa/ws/logs/speed_sweep_20261212_024950.csv

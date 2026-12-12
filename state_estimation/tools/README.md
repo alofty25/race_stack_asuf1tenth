@@ -64,6 +64,11 @@ Mapping config for the simulator: `stack_master/config/AUTODRIVE/f110_2d.lua`, f
 * Practice track (one 6-lap recording, vs `iros_2026_gt`): new config median 2.7 cm, p90 4.7, max 10, coverage
   99.9 %, scale +0.4 %; NUC2 config 3.4 / 8.1 / 13 cm, 97 %; slam_toolbox 5.5 / 11.3 / 19 cm, 84 %; upstream
   `iros_2026` 10.1 / 23.6 / 45 cm, 50 %.
+  Raceline generated on it (`gen_raceline_dir.sh carto_practice iros_2026_gt 0.5`, map committed as
+  `stack_master/maps/carto_practice`; world->map for scoring `259.265 0.3450 -1.4206`). SynPF speed sweep on it,
+  caps 0.2-0.6: 0 collisions, localization median 4.2-4.9 cm, p90 8.1-10.1, along-track p90 7.0-9.4, raceline
+  median 3.0-3.2 cm, best lap 25.6 s -> 8.5 s, top speed 5.3 m/s, tracking never lost.
+* Result files (map scores, wall-error overlays, speed-sweep CSVs): `state_estimation/docs/results/`.
 * Speed sweep on the live Cartographer map (`carto_live_compete`, EKF fix in): caps 0.2-0.6, 0 collisions,
   localization median 5.4-6.6 cm, along-track p90 8.2-11.2 cm, top speed 6.5 m/s.
 * Other tracks (synthetic bags, `synth_mapping_bag.py`; the map image is the reference): Berlin (~60 m lap,

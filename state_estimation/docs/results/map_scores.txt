@@ -1,0 +1,14 @@
+# map_error.py scores (wall distance after a rigid fit to the ground-truth map; generated 2026-12-12)
+## compete track, reference iros_2026_compete_gt
+upstream map iros_2026_compete                          median 9.7 cm  p90 25.5  p99 39.7  max 44 cm  coverage 56.8%  scale 1.0256
+new AUTODRIVE config, recording 1                       median 4.0 cm  p90 7.9  p99 11.0  max 12 cm  coverage 99.2%  scale 1.0080
+new AUTODRIVE config, recording 2                       median 2.7 cm  p90 5.5  p99 12.8  max 17 cm  coverage 99.2%  scale 0.9963
+new AUTODRIVE config, recording 3                       median 4.4 cm  p90 8.6  p99 11.5  max 19 cm  coverage 99.7%  scale 0.9999
+new config, live shadow mapping (carto_live_compete)    median 3.9 cm  p90 6.1  p99 9.1  max 9 cm  coverage 100.0%  scale 0.9998
+slam_toolbox, recording 1                               median 3.6 cm  p90 8.2  p99 12.1  max 13 cm  coverage 95.9%  scale 1.0068
+
+## practice track, reference iros_2026_gt
+upstream map iros_2026                                  median 10.1 cm  p90 23.6  p99 38.7  max 45 cm  coverage 50.0%  scale 1.0170
+old NUC2 config                                         median 3.4 cm  p90 8.1  p99 10.9  max 13 cm  coverage 97.0%  scale 1.0126
+slam_toolbox                                            median 5.5 cm  p90 11.3  p99 15.9  max 19 cm  coverage 83.5%  scale 1.0131
+new AUTODRIVE config (carto_practice)                   median 2.7 cm  p90 4.7  p99 7.0  max 10 cm  coverage 99.9%  scale 1.0037
